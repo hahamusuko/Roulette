@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>룰렛 입력기</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif;
+    background: #1b1b1b;
+    color: #eee;
+    margin: 0;
+    padding: 24px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  @media (max-width: 900px) {
+    body { padding: 10px 4px; }
+    h1 { font-size: 16px; margin-bottom: 8px; }
+    .controls { gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .btn { padding: 8px 10px; font-size: 12px; }
+    .history-wrap { padding: 6px; margin-bottom: 10px; }
+  }
+  h1 { font-size: 20px; margin-bottom: 16px; color: #fff; }
+
+  /* ===== 컨트롤 바 ===== */
+  .controls {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .btn {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    color: #fff;
+  }
+  .btn-main { background: #2e7d32; }
+  .btn-main:hover { background: #388e3c; }
+  .btn-del { background: #b71c1c; }
+  .btn-del:hover { background: #d32f2f; }
+  .btn-undo { background: #455a64; }
+  .btn-undo:hover { background: #546e7a; }
+  .btn-reset { background: #e65100; }
+  .btn-reset:hover { background: #f57c00; }
+  .btn:disabled { background:#555 !important; cursor:not-allowed; opacity:0.5; }
+
+  /* ===== 히스토리 바 ===== */
+  .history-wrap {
+    width: 100%;
+    max-width: 900px;
+    background: #262626;
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 24px;
+    min-height: 50px;
+  }
+  .history-title { font-size: 12px; color: #aaa; margin-bottom: 6px; }
+  .history-strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .chip {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 13px;
+    border: 2px solid #444;
+  }
+  .chip:first-child {
+    border: 2px solid #ffeb3b;
+    box-shadow: 0 0 6px #ffeb3b;
+  }
+  .chip.red { background:#c62828; color:#fff; }
+  .chip.black { background:#111; color:#fff; }
+  .chip.green { background:#1b5e20; color:#fff; }
+
+  /* ===== 룰렛 테이블 그리드 ===== */
+  .table-wrap {
+    width: 100%;
+    max-width: 900px;
+    overflow-x: auto;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 60px repeat(12, 56px) 74px;
+    gap: 2px;
+    background: #111;
+    padding: 4px;
+    border-radius: 6px;
+  }
+  .cell {
+    background: #fff;
+    color: #111;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 16px;
+    border-radius: 3px;
+    min-height: 46px;
+    line-height: 1.1;
+    cursor: default;
+  }
+  .cell .cnt { font-size: 15px; font-weight: bold; color: #444; margin-top: 2px; }
+  .cell.red { background:#c62828; color:#fff; }
+  .cell.red .cnt { color:#ffe6e6; }
+  .cell.black { background:#111; color:#fff; }
+  .cell.black .cnt { color:#ddd; }
+  .cell.green { background:#1b5e20; color:#fff; }
+  .cell.green .cnt { color:#e6ffe6; }
+  .cell.blank { background:#fff; }
+  .cell.cat { background:#fff; font-size:13px; }
+  .cell.cat .cnt { font-size: 15px; }
+  .cell.cat.red { background:#c62828; }
+  .cell.cat.black { background:#111; }
+  .cell.zerobox {
+    display: flex;
+    flex-direction: column;
+    justify-content: stretch;
+    align-items: stretch;
+    background: transparent;
+    padding: 0;
+    gap: 2px;
+  }
+  .zerobox .half {
+    flex: 1 1 0;
+    background: #1b5e20;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    font-weight: bold;
+    font-size: 16px;
+  }
+  .zerobox .half .cnt { font-size: 15px; font-weight: bold; color:#e6ffe6; margin-top: 2px; }
+
+  /* ===== 모달 ===== */
+  .overlay {
+    position: fixed; top:0; left:0; width:100%; height:100%;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: #262626;
+    border-radius: 10px;
+    padding: 20px;
+    width: 480px;
+    max-width: 90vw;
+  }
+  .modal h3 { margin-top:0; color:#fff; font-size:16px; }
+  .pad {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .pad button {
+    border: none;
+    border-radius: 5px;
+    height: 40px;
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+    color: #fff;
+  }
+  .pad button.red { background:#c62828; }
+  .pad button.black { background:#222; }
+  .pad button.green { background:#1b5e20; }
+  .pad button:hover { filter: brightness(1.3); }
+  .modal-close {
+    margin-top: 14px;
+    width: 100%;
+    padding: 10px;
+    background: #555;
+    color:#fff;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+    font-weight:bold;
+  }
+</style>
+</head>
+<body>
+
+<h1>🎰 룰렛 입력기</h1>
+
+<div class="controls">
+  <button class="btn btn-main" id="openPad">번호입력</button>
+  <button class="btn btn-del" id="deleteLatest">최신번호삭제</button>
+  <button class="btn btn-undo" id="restore">복구</button>
+  <button class="btn btn-reset" id="resetAll">전체리셋</button>
+</div>
+
+<div class="history-wrap">
+  <div class="history-title">누적 히스토리 (최신 → 왼쪽)</div>
+  <div class="history-strip" id="historyStrip"></div>
+</div>
+
+<div class="table-wrap" id="tableWrap">
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3>당첨 번호 선택</h3>
+    <div class="pad" id="pad"></div>
+    <button class="modal-close" id="closePad">닫기</button>
+  </div>
+</div>
+
+<script>
+const RED = [1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36];
+const BLACK = [2,4,6,8,10,11,13,15,17,20,22,24,26,28,29,31,33,35];
+
+function colorOf(val){
+  if(val === '0' || val === '00') return 'green';
+  const n = parseInt(val,10);
+  return RED.includes(n) ? 'red' : 'black';
+}
+
+// ===== state =====
+let history = JSON.parse(localStorage.getItem('roulette_history') || '[]');
+let redoStack = JSON.parse(localStorage.getItem('roulette_redo') || '[]');
+let lastFullReset = JSON.parse(localStorage.getItem('roulette_lastreset') || 'null');
+let counts = {};
+
+const CAT_KEYS = ['dozen1','dozen2','dozen3','low','high','odd','even','red','black','col1','col2','col3'];
+
+function matches(key, val){
+  if(key.startsWith('num_')) return key.slice(4) === val;
+  if(val === '0' || val === '00') return false;
+  const n = parseInt(val,10);
+  switch(key){
+    case 'dozen1': return n>=1 && n<=12;
+    case 'dozen2': return n>=13 && n<=24;
+    case 'dozen3': return n>=25 && n<=36;
+    case 'low': return n>=1 && n<=18;
+    case 'high': return n>=19 && n<=36;
+    case 'odd': return n%2===1;
+    case 'even': return n%2===0;
+    case 'red': return RED.includes(n);
+    case 'black': return BLACK.includes(n);
+    case 'col1': return n%3===1;
+    case 'col2': return n%3===2;
+    case 'col3': return n%3===0;
+  }
+  return false;
+}
+
+function allKeys(){
+  const nums = ['0','00'];
+  for(let i=1;i<=36;i++) nums.push(String(i));
+  return [...nums.map(n=>'num_'+n), ...CAT_KEYS];
+}
+
+function recompute(){
+  const keys = allKeys();
+  const c = {};
+  keys.forEach(k => c[k] = 0);
+  const ordered = [...history].reverse(); // oldest -> newest
+  ordered.forEach(val => {
+    keys.forEach(k => {
+      if(matches(k, val)) c[k] = 0;
+      else c[k] += 1;
+    });
+  });
+  counts = c;
+}
+
+function save(){
+  localStorage.setItem('roulette_history', JSON.stringify(history));
+  localStorage.setItem('roulette_redo', JSON.stringify(redoStack));
+  localStorage.setItem('roulette_lastreset', JSON.stringify(lastFullReset));
+}
+
+function addNumber(val){
+  history.unshift(val);
+  redoStack = [];
+  lastFullReset = null;
+  recompute();
+  save();
+  render();
+}
+
+function deleteLatest(){
+  if(history.length === 0) return;
+  const removed = history.shift();
+  redoStack.push(removed);
+  lastFullReset = null;
+  recompute();
+  save();
+  render();
+}
+
+function restore(){
+  if(lastFullReset){
+    history = lastFullReset.history;
+    redoStack = lastFullReset.redo;
+    lastFullReset = null;
+    recompute();
+    save();
+    render();
+    return;
+  }
+  if(redoStack.length === 0) return;
+  const val = redoStack.pop();
+  history.unshift(val);
+  recompute();
+  save();
+  render();
+}
+
+function resetAll(){
+  if(history.length === 0) return;
+  lastFullReset = { history: [...history], redo: [...redoStack] };
+  history = [];
+  redoStack = [];
+  recompute();
+  save();
+  render();
+}
+
+// ===== render history strip =====
+function renderHistory(){
+  const strip = document.getElementById('historyStrip');
+  strip.innerHTML = '';
+  history.forEach(val => {
+    const chip = document.createElement('div');
+    chip.className = 'chip ' + colorOf(val);
+    chip.textContent = val;
+    strip.appendChild(chip);
+  });
+}
+
+// ===== render grid =====
+const topRow = [3,6,9,12,15,18,21,24,27,30,33,36];
+const midRow = [2,5,8,11,14,17,20,23,26,29,32,35];
+const botRow = [1,4,7,10,13,16,19,22,25,28,31,34];
+
+function numCell(n, row){
+  const val = String(n);
+  const div = document.createElement('div');
+  div.className = 'cell ' + colorOf(val);
+  div.style.gridColumn = (topRow.indexOf(n) >= 0 || midRow.indexOf(n)>=0 || botRow.indexOf(n)>=0)
+      ? String(2 + [topRow,midRow,botRow][row].indexOf(n)) : '';
+  div.style.gridRow = String(row+1);
+  div.innerHTML = `${val}<div class="cnt">(${counts['num_'+val]})</div>`;
+  return div;
+}
+
+function catCell(label, key, colStart, colSpan, rowNum, extraClass){
+  const div = document.createElement('div');
+  div.className = 'cell cat' + (extraClass ? ' '+extraClass : '');
+  div.style.gridColumn = `${colStart} / span ${colSpan}`;
+  div.style.gridRow = String(rowNum);
+  div.innerHTML = `${label}<div class="cnt">(${counts[key]})</div>`;
+  return div;
+}
+
+function render(){
+  renderHistory();
+
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+
+  // zero box (col1, rows1-3)
+  const zero = document.createElement('div');
+  zero.className = 'cell zerobox';
+  zero.style.gridColumn = '1';
+  zero.style.gridRow = '1 / 4';
+  zero.innerHTML = `
+    <div class="half">00<span class="cnt">(${counts['num_00']})</span></div>
+    <div class="half">0<span class="cnt">(${counts['num_0']})</span></div>
+  `;
+  grid.appendChild(zero);
+
+  // number rows
+  topRow.forEach((n,i)=>{
+    const c = numCell(n,0); c.style.gridColumn = String(2+i); c.style.gridRow='1';
+    grid.appendChild(c);
+  });
+  midRow.forEach((n,i)=>{
+    const c = numCell(n,1); c.style.gridColumn = String(2+i); c.style.gridRow='2';
+    grid.appendChild(c);
+  });
+  botRow.forEach((n,i)=>{
+    const c = numCell(n,2); c.style.gridColumn = String(2+i); c.style.gridRow='3';
+    grid.appendChild(c);
+  });
+
+  // 2 to 1 columns (col3 -> top row, col2 -> mid row, col1 -> bot row)
+  [['col3',1],['col2',2],['col1',3]].forEach(([key,rowNum])=>{
+    const c = catCell('2 to 1', key, 14, 1, rowNum);
+    grid.appendChild(c);
+  });
+
+  // blank corner cells for row4/row5 col1 and col14
+  [1,14].forEach(col=>{
+    [4,5].forEach(rowNum=>{
+      const b = document.createElement('div');
+      b.className = 'cell blank';
+      b.style.gridColumn = String(col);
+      b.style.gridRow = String(rowNum);
+      grid.appendChild(b);
+    });
+  });
+
+  // dozens row (row4)
+  grid.appendChild(catCell('1-12','dozen1', 2, 4, 4));
+  grid.appendChild(catCell('13-24','dozen2', 6, 4, 4));
+  grid.appendChild(catCell('25-36','dozen3', 10, 4, 4));
+
+  // bottom category row (row5)
+  grid.appendChild(catCell('1-18','low', 2, 2, 5));
+  grid.appendChild(catCell('짝수','even', 4, 2, 5));
+  grid.appendChild(catCell('빨강','red', 6, 2, 5, 'red'));
+  grid.appendChild(catCell('검정','black', 8, 2, 5, 'black'));
+  grid.appendChild(catCell('홀수','odd', 10, 2, 5));
+  grid.appendChild(catCell('19-36','high', 12, 2, 5));
+
+  // button states
+  document.getElementById('deleteLatest').disabled = history.length === 0;
+  document.getElementById('restore').disabled = (redoStack.length === 0 && !lastFullReset);
+  document.getElementById('resetAll').disabled = history.length === 0;
+
+}
+
+// ===== number pad modal =====
+function buildPad(){
+  const pad = document.getElementById('pad');
+  pad.innerHTML = '';
+  const zeroBtn = document.createElement('button');
+  zeroBtn.className = 'green';
+  zeroBtn.textContent = '0';
+  zeroBtn.onclick = () => { addNumber('0'); closeOverlay(); };
+  pad.appendChild(zeroBtn);
+
+  const doubleZeroBtn = document.createElement('button');
+  doubleZeroBtn.className = 'green';
+  doubleZeroBtn.textContent = '00';
+  doubleZeroBtn.onclick = () => { addNumber('00'); closeOverlay(); };
+  pad.appendChild(doubleZeroBtn);
+
+  for(let i=1;i<=36;i++){
+    const btn = document.createElement('button');
+    btn.className = colorOf(String(i));
+    btn.textContent = i;
+    btn.onclick = () => { addNumber(String(i)); closeOverlay(); };
+    pad.appendChild(btn);
+  }
+}
+
+function openOverlay(){ document.getElementById('overlay').classList.add('open'); }
+function closeOverlay(){ document.getElementById('overlay').classList.remove('open'); }
+
+document.getElementById('openPad').onclick = openOverlay;
+document.getElementById('closePad').onclick = closeOverlay;
+document.getElementById('deleteLatest').onclick = deleteLatest;
+document.getElementById('restore').onclick = restore;
+document.getElementById('resetAll').onclick = resetAll;
+
+// ===== init =====
+buildPad();
+recompute();
+render();
+</script>
+</body>
+</html>
